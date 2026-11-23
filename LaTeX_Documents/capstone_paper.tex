@@ -87,9 +87,17 @@ This capstone project presents an end-to-end data engineering and analytics pipe
 
 %WORK IN PROGRESS
 
-Modern Supply Chains have become even more complex and uncertain with geopolitical risks, rapid efforts to re-shore storage and manufacturing, sustainability initiatives, and multi-modal and multifulfillment networks among many other variables. Business, and Supply Chains in particular, have increased adoption of digital technologies to improve business outcomes - many initiatives do not succeed. CITATION NEEDED HERE Correani et al., 2020 The failure is usually caused by the difference in strategy formulation and implementation, that is it can be difficult to execute their strategy. CITATION NEEDED HERE Correani et al., 2020
+This projects state purpose is to train make an end to end deployment pipeline for a Machine Learning model that predicts lead time, a fundamental part of doing supply chain optimization. Lead time, in its broadest sense, is the time it takes for a product to move from point A to point B but it is less intuitive as to what should constitute parts of that lead time. 
+We may use terms like Total Replenishment Time instead, in which we factor in the time from order placement to fulfillment, to physical delivery, physical receipt, put-away, and then availability of the actual product to the end consumer. The broad concept of lead time makes lots of assumptions and we will touch on whether or not they may cause noise in our model.
 
-Supply Chains, while 
+Of course, modern Supply Chains, through globalization, have become increasingly more complex - but that is nothing new and supply chains have always been complex. Globalization and geopolitical risk have been an ever present part of supply chains and managing that complexity is an ever evolving challenge.
+However, supply chains have seen more of a shift with a bigger focus on reshoring, automated delivery vehicles, co-bots that work alongside humans, multi-modal logistics infrastructure to meet sustainability targets, and supply chains becoming more decentralized and autonomous with embedded human and AI agents in-situ at every point.
+
+Despite every advancement the fundamentals will never change - you must feed the most accurate assumptions at the correct granularity for each position and do so with interpretability and visibility into the process. This is often what is lacking the most in modern supply chain planning - interpretability and visibility into
+data and processes and the assumptions baked into those. This paper is explicitly not doing anything new, but what it does seek to do is to give visibility into how a machine learning algorithm or perhaps another AI model might rank decisions. This is to give supply chain functional experts more familiarity into the exact methods that modern data analysis is doing so that they can better find the flaws and correct assumptions that either the model is making or that they might have inadvertently made when collecting data. 
+
+This is crucial in that there are defined formulas that give us optimization's such as economic order quantity, minimum order quantity, economic production quantity, safety stock, holding stock, and cycle stock that are all interconnected and accept variables such as lead time that must be as accurate as possible or errors begin to compound rapidly until your overall network design is built on false assumptions and data.
+
 
 
 % Examined feedback from Module 1 - reformatted my paper to be more inline with sample paper. Methodology one section, put data collection, processing, and all of that in subsections. Put mathematical formulations near end
