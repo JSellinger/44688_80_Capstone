@@ -371,10 +371,7 @@ The dataset was partitioned using an 80/20 split (80\% training, 20\% holdout te
 
 To eliminate this leakage, we switched to \texttt{GroupShuffleSplit} grouped strictly by \texttt{Order Id} (and immediately dropped \texttt{Order Id} prior to encoding and training so the model could not memorize order identifiers). All target encoders and frequency maps were fitted exclusively on the 80\% training partition and applied via \texttt{.transform()} to the 20\% test partition.
 
-\begin{lstlisting}[language=Python, caption={Leak-free group-aware splitting and Random Forest training}]
-from sklearn.model_selection import GroupShuffleSplit
-from sklearn.ensemble import RandomForestRegressor
-
+\begin{lstlisting}[language=Python, caption={Condensed group-aware splitting and baseline Random Forest training (full script in repository)}]
 # 1. Group-aware 80/20 split by Order Id to prevent multi-line order leakage
 gss = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
 train_idx, test_idx = next(gss.split(df_cleaned, groups=df_cleaned['Order Id']))
@@ -388,19 +385,51 @@ test_encoded, _, _ = engineer_features(
     df=test_df, encoder=fitted_encoder, freq_maps=fitted_freq_maps, is_train=False
 )
 
-# 3. Train regularized Random Forest Regressor
+# 3. Train baseline Random Forest Regressor (unconstrained depth/leaves)
 rf_model = RandomForestRegressor(
-    n_estimators=200,
-    max_depth=None,
-    min_samples_leaf=30,
-    max_features='sqrt',
-    random_state=42,
-    n_jobs=-1
+    n_estimators=200, max_depth=None, min_samples_leaf=1, random_state=42, n_jobs=-1
 )
 rf_model.fit(X_train, y_train)
 \end{lstlisting}
 
-Once leakage was removed, unconstrained trees (\texttt{max\_depth=None}, \texttt{min\_samples\_leaf=1}) severely overfit the training data ($\text{Train } R^2 = 0.9589$ vs.\ $\text{Test } R^2 = 0.3414$). Running a 12-configuration regularization grid across \texttt{max\_features} $\in \{1.0, 0.5, \texttt{'sqrt'}\}$ and \texttt{min\_samples\_leaf} $\in \{1, 5, 15, 30\}$ showed that constraining leaf size to 30 samples with $\sqrt{p}$ feature subsampling substantially closed the overfitting gap ($\text{Train } R^2 = 0.5192$, $\text{Test } R^2 = 0.3639$, $\text{Test MAE} = 1.0227\text{ days}$).
+Once leakage was removed, unconstrained baseline trees (\texttt{max\_depth=None}, \texttt{min\_samples\_leaf=1}) severely overfit the training data ($\text{Train } R^2 = 0.9589$ vs.\ $\text{Test } R^2 = 0.3414$). To verify the dataset's noise floor and tune generalization, we measured irreducible target variance across identical feature combinations and executed a 12-configuration regularization grid across \texttt{max\_features} and \texttt{min\_samples\_leaf}:
+
+\begin{lstlisting}[language=Python, caption={Condensed irreducible variance check and hyperparameter regularization sweep}]
+# Measure irreducible target variance across identical feature signatures
+total_var = train_encoded['Days for shipping (real)'].var()
+unexplained_noise = train_encoded.groupby(feature_cols)['Days for shipping (real)'].var().dropna().mean()
+print(f"Estimated Theoretical Max R2: {1 - (unexplained_noise / total_var):.4f}")
+
+# Regularization sweep over max_features and min_samples_leaf
+for max_feat in [1.0, 0.5, 'sqrt']:
+    for leaf in [1, 5, 15, 30]:
+        rf = RandomForestRegressor(
+            n_estimators=200, max_depth=None, min_samples_leaf=leaf,
+            max_features=max_feat, random_state=42, n_jobs=-1
+        )
+        rf.fit(X_train, y_train)
+\end{lstlisting}
+
+Constraining terminal leaf size to 30 samples with $\sqrt{p}$ feature subsampling (\texttt{max\_features='sqrt'}, \texttt{min\_samples\_leaf=30}) substantially closed the overfitting gap ($\text{Train } R^2 = 0.5192$, $\text{Test } R^2 = 0.3639$, $\text{Test MAE} = 1.0227\text{ days}$).
+
+\section{ML Model Evaluation}
+
+Model performance was evaluated on the unseen \texttt{GroupShuffleSplit} test set using $R^2$, Mean Absolute Error (MAE), Root Mean Squared Error (RMSE), and operational tolerance thresholds ($\pm 0.5$ and $\pm 1.0$ days), summarized across the four diagnostic panels in Figure~\ref{fig:rf_eval} (full plotting implementation available in \texttt{notebook.ipynb}):
+
+\begin{itemize}
+    \item \textbf{Actual vs.\ Predicted Distribution (Panel 1):} Faster priority orders (actual 0--1 days) are tightly predicted around $\approx 0.5$ days, while Standard and Second Class orders (actual 2--6 days) cluster around a median prediction of $\approx 4.0$ days[cite: 1]. Because the DataCo dataset assigns random day-to-day transit variation within each shipping tier's SLA window (e.g., 2--6 days for Standard Class), the model appropriately predicts the conditional mean of each tier rather than chasing unexplainable noise[cite: 1].
+    \item \textbf{Residual Error Behavior (Panel 2):} Prediction residuals ($\text{Actual} - \text{Predicted}$) are symmetrically centered at zero error with bounded spread between $-3$ and $+3$ days, confirming no systematic positive or negative bias[cite: 1].
+    \item \textbf{Feature Importance Alignment (Panel 3):} Gini variance reduction confirms that \texttt{Shipping\_Mode\_Tier} drives roughly 40\% of total predictive power, followed by spatial coordinates (\texttt{Latitude} at $\approx 11\%$, \texttt{Longitude} at $\approx 9\%$) and target-encoded destination city ($\approx 8\%$)[cite: 1].
+    \item \textbf{Business Error Tolerance (Panel 4):} From an operational planning perspective, roughly $35\%$ of unseen test orders fall within an exact day match ($\pm 0.5$ days) and approximately $53\%$ fall within $\pm 1.0$ day of the actual shipping duration[cite: 1].
+\end{itemize}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{../figures/random_forest_model_eval.png}
+    \caption{Four-panel Random Forest evaluation on the unseen test set: actual vs.\ predicted distributions, residual error density, top 12 Gini feature importances, and cumulative business error tolerance.}
+    \label{fig:rf_eval}
+\end{figure}
+
 
 \section{ML Model Evaluation}
 
@@ -419,6 +448,42 @@ Model performance was evaluated on the unseen \texttt{GroupShuffleSplit} test se
     \caption{Four-panel Random Forest evaluation on the unseen test set: actual vs.\ predicted distributions, residual error density, top 12 Gini feature importances, and cumulative business error tolerance[cite: 1].}
     \label{fig:rf_eval}
 \end{figure}
+
+\section{Data Validation}
+
+To ensure production readiness for future Streamlit (\texttt{app.py}) deployment and prevent silent pipeline failures, several automated data validation checks were built directly into the cleaning, splitting, and feature engineering functions:
+
+\begin{enumerate}
+    \item \textbf{Schema and Type Enforcement:} During ingestion, all column headers are stripped of trailing whitespace, numeric fields are coerced via \texttt{pd.to\_numeric(..., errors='coerce')}, and timestamps are parsed via \texttt{pd.to\_datetime(..., errors='coerce')} so corrupt text strings are caught and dropped rather than crashing downstream encoders.
+    \item \textbf{Leakage Assertions:} An explicit programmatic check (\texttt{assert 'Order Id' not in X\_train.columns}) verifies that group identifiers and raw target-correlated strings are stripped before model fitting.
+    \item \textbf{Unseen Category Fallbacks:} In inference mode (\texttt{is\_train=False}), any city, country, or product category not encountered during training is safely mapped to a frequency of $0$ and the global target prior via \texttt{TargetEncoder}, ensuring new orders entered in the web application never raise \texttt{KeyError} or \texttt{NaN} exceptions.
+    \item \textbf{Train--Test Rank Stability:} Spearman rank correlations ($\rho$) are compared between training and testing splits prior to modeling to confirm that feature distributions remain consistent across partitions.
+\end{enumerate}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%Section Break for rest of work - although all stream lit below
+
+
+
+
+
+
+
+
+
+
 
 \section{Data Validation}
 
@@ -496,5 +561,3 @@ Where $\bar{d}$ represents average daily demand, $\bar{L}$ is the predicted mean
 \bibliography{mybibliography}
 
 \end{document}
-
-why why wh why why why why
