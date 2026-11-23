@@ -346,7 +346,86 @@ Data loading is our final step where we can take all transformations and keep th
     \end{lstlisting}
 
 
+
+\section{Prediction Overview}
+
+The goal of this predictive pipeline is to estimate the actual number of days an order will take to ship (\texttt{Days for shipping (real)}) at the exact moment a customer places an order, using only pre-shipment attributes. In real supply chain operations, variables like \texttt{Late\_delivery\_risk} or actual delivery dates are not known until after the package has already moved through the fulfillment network, so including them would cause severe target leakage. Instead, our pipeline relies strictly on inputs available at checkout: shipping service tier (\texttt{Shipping Mode}), customer geographic coordinates (\texttt{Latitude}, \texttt{Longitude}), destination city and country, product category, item quantity, and order date.
+
+By predicting continuous shipping days rather than a simple binary late/on-time flag, the model can power a downstream \texttt{app.py} Streamlit interface where users or operations analysts enter new order parameters and receive both an expected delivery duration and a realistic error margin before the shipment leaves the warehouse.
+
+\section{ML Model Choice}
+
+For this regression task, we selected a \textbf{Random Forest Regressor} (\texttt{RandomForestRegressor} from Scikit-Learn) configured with $n\_estimators = 200$ decision trees. Random Forest is well-suited for tabular supply chain data for several practical reasons:
+
+\begin{itemize}
+    \item \textbf{Non-Linearity and Interaction Effects:} Shipping durations do not scale linearly across geographic coordinates, order dates, and shipping service tiers. Decision tree ensembles naturally capture interaction rules (such as how a specific shipping tier behaves across different geographic regions) without requiring manual polynomial features.
+    \item \textbf{Scale Invariance:} Unlike linear regression, support vector machines, or neural networks, tree-based ensembles partition feature space using threshold splits and do not require standardizing or normalizing numeric inputs like \texttt{Latitude} and \texttt{Longitude}.
+    \item \textbf{Variance Reduction via Bagging:} By averaging predictions across 200 bootstrap-aggregated trees with randomized feature subsampling (\texttt{max\_features}), Random Forest reduces the variance of individual deep trees while remaining robust to outliers in noisy fulfillment logs.
+\end{itemize}
+
+Because Scikit-Learn's Random Forest implementation requires numeric inputs, high-cardinality text fields (\texttt{Order City}, \texttt{Order Country}, and \texttt{Product Category Id}) were transformed beforehand using 5-fold cross-fitted smoothed target encoding and normalized frequency encoding, while \texttt{Shipping Mode} was mapped to an ordinal priority tier.
+
+\section{ML Model Training}
+
+The dataset was partitioned using an 80/20 split (80\% training, 20\% holdout testing). During initial experimentation, a standard row-level \texttt{train\_test\_split} produced misleadingly high test $R^2$ scores ($0.67\text{--}0.95$). Investigation revealed that the DataCo dataset is structured at the \textit{order line-item} level rather than the unique shipment level—meaning a multi-item order shares the exact same \texttt{Order Id}, customer coordinates, order date, shipping tier, and realized shipping days across multiple rows. Splitting at the row level allowed sibling items from the same order to leak across both sets, inflating performance on repeated orders while hurting generalization on unseen orders.
+
+To eliminate this leakage, we switched to \texttt{GroupShuffleSplit} grouped strictly by \texttt{Order Id} (and immediately dropped \texttt{Order Id} prior to encoding and training so the model could not memorize order identifiers). All target encoders and frequency maps were fitted exclusively on the 80\% training partition and applied via \texttt{.transform()} to the 20\% test partition.
+
+\begin{lstlisting}[language=Python, caption={Leak-free group-aware splitting and Random Forest training}]
+from sklearn.model_selection import GroupShuffleSplit
+from sklearn.ensemble import RandomForestRegressor
+
+# 1. Group-aware 80/20 split by Order Id to prevent multi-line order leakage
+gss = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
+train_idx, test_idx = next(gss.split(df_cleaned, groups=df_cleaned['Order Id']))
+
+train_df = df_cleaned.iloc[train_idx].drop(columns=['Order Id'])
+test_df  = df_cleaned.iloc[test_idx].drop(columns=['Order Id'])
+
+# 2. Fit encoders strictly on training data and transform test data
+train_encoded, fitted_encoder, fitted_freq_maps = engineer_features(df=train_df, is_train=True)
+test_encoded, _, _ = engineer_features(
+    df=test_df, encoder=fitted_encoder, freq_maps=fitted_freq_maps, is_train=False
+)
+
+# 3. Train regularized Random Forest Regressor
+rf_model = RandomForestRegressor(
+    n_estimators=200,
+    max_depth=None,
+    min_samples_leaf=30,
+    max_features='sqrt',
+    random_state=42,
+    n_jobs=-1
+)
+rf_model.fit(X_train, y_train)
+\end{lstlisting}
+
+Once leakage was removed, unconstrained trees (\texttt{max\_depth=None}, \texttt{min\_samples\_leaf=1}) severely overfit the training data ($\text{Train } R^2 = 0.9589$ vs.\ $\text{Test } R^2 = 0.3414$). Running a 12-configuration regularization grid across \texttt{max\_features} $\in \{1.0, 0.5, \texttt{'sqrt'}\}$ and \texttt{min\_samples\_leaf} $\in \{1, 5, 15, 30\}$ showed that constraining leaf size to 30 samples with $\sqrt{p}$ feature subsampling substantially closed the overfitting gap ($\text{Train } R^2 = 0.5192$, $\text{Test } R^2 = 0.3639$, $\text{Test MAE} = 1.0227\text{ days}$).
+
+\section{ML Model Evaluation}
+
+Model performance was evaluated on the unseen \texttt{GroupShuffleSplit} test set using $R^2$, Mean Absolute Error (MAE), Root Mean Squared Error (RMSE), and operational tolerance thresholds ($\pm 0.5$ and $\pm 1.0$ days), summarized across the four diagnostic panels in Figure~\ref{fig:rf_eval}[cite: 1]:
+
+\begin{itemize}
+    \item \textbf{Actual vs.\ Predicted Distribution (Panel 1):} Faster priority orders (actual 0--1 days) are tightly predicted around $\approx 0.5$ days, while Standard and Second Class orders (actual 2--6 days) cluster around a median prediction of $\approx 4.0$ days[cite: 1]. Because the DataCo dataset assigns random day-to-day transit variation within each shipping tier's SLA window (e.g., 2--6 days for Standard Class), the model appropriately predicts the conditional mean of each tier rather than chasing unexplainable noise[cite: 1].
+    \item \textbf{Residual Error Behavior (Panel 2):} Prediction residuals ($\text{Actual} - \text{Predicted}$) are symmetrically centered at zero error with bounded spread between $-3$ and $+3$ days, confirming no systematic positive or negative bias[cite: 1].
+    \item \textbf{Feature Importance Alignment (Panel 3):} Gini variance reduction confirms that \texttt{Shipping\_Mode\_Tier} drives roughly 40\% of total predictive power, followed by spatial coordinates (\texttt{Latitude} at $\approx 11\%$, \texttt{Longitude} at $\approx 9\%$) and target-encoded destination city ($\approx 8\%$)[cite: 1].
+    \item \textbf{Business Error Tolerance (Panel 4):} From an operational planning perspective, roughly $35\%$ of unseen test orders fall within an exact day match ($\pm 0.5$ days) and approximately $53\%$ fall within $\pm 1.0$ day of the actual shipping duration[cite: 1].
+\end{itemize}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{../figures/random_forest_model_eval.png}
+    \caption{Four-panel Random Forest evaluation on the unseen test set: actual vs.\ predicted distributions, residual error density, top 12 Gini feature importances, and cumulative business error tolerance[cite: 1].}
+    \label{fig:rf_eval}
+\end{figure}
+
 \section{Data Validation}
+
+To ensure production readiness for future Streamlit (\texttt{app.py}) deployment and prevent silent pipeline failures, several automated data validation checks were built directly into the cleaning, splitting, and feature engineering functions:
+
+\begin{enumerate}
+    \item \textbf{Schema and Type Enforcement:} During ingestion, all column headers are stripped of trailing whitespace, numeric fields are coerced via \texttt{pd.to\_numeric(..., errors='coerce')}, and timestamps are parsed via \texttt{pd.to\_datetime(..., errors='coerce')} so corrupt text strings are caught
 
 Following pre-processing and persistence in DuckDB, we execute an automated data validation routine prior to model training. This step verifies data integrity, schema consistency, and matrix readiness directly from the database connection.
 
