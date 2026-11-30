@@ -476,61 +476,18 @@ To ensure production readiness for future Streamlit (\texttt{app.py}) deployment
 %Section Break for rest of work - although all stream lit below
 
 
-
-
-
-
-
-
-
-
-
-\section{Data Validation}
-
-To ensure production readiness for future Streamlit (\texttt{app.py}) deployment and prevent silent pipeline failures, several automated data validation checks were built directly into the cleaning, splitting, and feature engineering functions:
-
-\begin{enumerate}
-    \item \textbf{Schema and Type Enforcement:} During ingestion, all column headers are stripped of trailing whitespace, numeric fields are coerced via \texttt{pd.to\_numeric(..., errors='coerce')}, and timestamps are parsed via \texttt{pd.to\_datetime(..., errors='coerce')} so corrupt text strings are caught
-
-Following pre-processing and persistence in DuckDB, we execute an automated data validation routine prior to model training. This step verifies data integrity, schema consistency, and matrix readiness directly from the database connection.
-
-\subsection{Post-Storage Verification}
-Check if pandas df was properly stored and persistent
-
-\subsection{Constraint and Attribute Type Checks}
-Check if attributes and variables, such as lead time and contractor, are in valid typesetting and feature engineered appropriately.
-
-\subsection{Matrix Integrity and Non-Null Guarantees}
-Quick check to ensure all zero, missing or null values were dropped and maintained in the database for training
-
-\section{Predictive Modeling: Random Forest Regression}
-
-\subsection{ML Model Selection and Rationale}
-
-\subsection{ML Model Setup and Training}
-This will cover how I trained the machine learning model, the type of model, how it was trained, the rationale for the model chosen, and whether or not there are limitations to my choice and rationale
-
-\subsection{ML Model Evaluation}
-This will be the evaluation of my model to find specific limitations so that we can make inferences about when this model may fail, whether it be on edge cases or is even useful for deployment
-
-\section{Web Deployment}
-
-\subsection{Dashboard Development}
-To cover an E2E pipeline, we would need a way to interact with the model through some form of GUI - that way, the end-user can interact or at least see the data in a helpful visual format. In essence, the degree is more about analysis and presentation of data rather than my ability to code, so I view this as a vital part. This may also have another subsection about how the dashboard will be deployed
-
-\subsection{Interactive Dashboard Development}
-This will be a rather small section, but because this will likely be done piecemeal and modular, there will need to be some time spent on integration and to give a good overview of how the parts actually connect
-
-\subsection{System Integration and Web Hosting}
-I believe a final, perhaps optional step, would be to deploy the project to the web - I would likely lack live-streamed data, but from an end-to-end view covering some form of hosting and deployment will be beneficial from a knowledge point of view and demonstration of skills.
+%I should add streamlit section hear or determine if it falls out of scope
 
 \section{Interpretation and Analysis of Results}
+
 This is the final part of the body paragraph where I will examine the results of my project and analyze how well it performs; we might simply perform an ad hoc evaluation or give it edge cases to see where it fails
 
 \section{Conclusion}
+
 This is the conclusion, broadly summarizing the work that was completed, the results, and analysis. This section should also at least have suggestions for more room for improvement, as that segue's directly into our limitations.
 
 \section{Limitations}
+
 While I will likely give limitations throughout the paper, having a limitations section at the end of the paper can summarize the found limitations and any other proposed larger limitations
 
 
