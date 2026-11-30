@@ -87,16 +87,16 @@ This capstone project presents an end-to-end data engineering and analytics pipe
 
 %WORK IN PROGRESS
 
-This projects state purpose is to train make an end to end deployment pipeline for a Machine Learning model that predicts lead time, a fundamental part of doing supply chain optimization. Lead time, in its broadest sense, is the time it takes for a product to move from point A to point B but it is less intuitive as to what should constitute parts of that lead time. 
-We may use terms like Total Replenishment Time instead, in which we factor in the time from order placement to fulfillment, to physical delivery, physical receipt, put-away, and then availability of the actual product to the end consumer. The broad concept of lead time makes lots of assumptions and we will touch on whether or not they may cause noise in our model.
+This project's stated purpose is to train and make an end-to-end deployment pipeline for a machine learning model that predicts lead time, a fundamental part of doing supply chain optimization. Lead time, in its broadest sense, is the time it takes for a product to move from point A to point B, but it is less intuitive as to what should constitute parts of that lead time. 
+We may use terms like Total Replenishment Time instead, in which we factor in the time from order placement to fulfillment, to physical delivery, physical receipt, put-away, and then availability of the actual product to the end consumer. The broad concept of lead time makes lots of assumptions, and we will touch on whether or not they may cause noise in our model.
 
-Of course, modern Supply Chains, through globalization, have become increasingly more complex - but that is nothing new and supply chains have always been complex. Globalization and geopolitical risk have been an ever present part of supply chains and managing that complexity is an ever evolving challenge.
+Of course, modern supply chains, through globalization, have become increasingly more complex---but that is nothing new, and supply chains have always been complex. Globalization and geopolitical risk have been an ever-present part of supply chains, and managing that complexity is an ever-evolving challenge.
 However, supply chains have seen more of a shift with a bigger focus on reshoring, automated delivery vehicles, co-bots that work alongside humans, multi-modal logistics infrastructure to meet sustainability targets, and supply chains becoming more decentralized and autonomous with embedded human and AI agents in-situ at every point.
 
-Despite every advancement the fundamentals will never change - you must feed the most accurate assumptions at the correct granularity for each position and do so with interpretability and visibility into the process. This is often what is lacking the most in modern supply chain planning - interpretability and visibility into
-data and processes and the assumptions baked into those. This paper is explicitly not doing anything new, but what it does seek to do is to give visibility into how a machine learning algorithm or perhaps another AI model might rank decisions. This is to give supply chain functional experts more familiarity into the exact methods that modern data analysis is doing so that they can better find the flaws and correct assumptions that either the model is making or that they might have inadvertently made when collecting data. 
+Despite every advancement, the fundamentals will never change---you must feed the most accurate assumptions at the correct granularity for each position and do so with interpretability and visibility into the process. This is often what is lacking the most in modern supply chain planning---interpretability and visibility into
+data and processes and the assumptions baked into those. This paper is explicitly not doing anything new, but what it does seek to do is to give visibility into how a machine learning algorithm or perhaps another AI model might rank decisions. This is to give supply chain functional experts more familiarity with the exact methods that modern data analysis is doing so that they can better find the flaws and correct assumptions that either the model is making or that they might have inadvertently made when collecting data. 
 
-This is crucial in that there are defined formulas that give us optimization's such as economic order quantity, minimum order quantity, economic production quantity, safety stock, holding stock, and cycle stock that are all interconnected and accept variables such as lead time that must be as accurate as possible or errors begin to compound rapidly until your overall network design is built on false assumptions and data.
+This is crucial in that there are defined formulas that give us optimizations such as economic order quantity, minimum order quantity, economic production quantity, safety stock, holding stock, and cycle stock that are all interconnected and accept variables such as lead time that must be as accurate as possible, or errors begin to compound rapidly until your overall network design is built on false assumptions and data.
 
 
 
@@ -314,8 +314,13 @@ Transformation will be the initial setup of our data and we should ideally manip
         \end{tabular}
     \end{table}
  
+
+\begin{comment} 
+    
+    
+
 \subsection{Data Loading}
-STILL WORKING OUT KINKS
+%WORK IN PROGRESS
 
 Data loading is our final step where we can take all transformations and keep them in a static state that we can then train our ML model on our interact with how we see fit. We will be using DuckDB given that it has seamless integration with pandas dataframes which allows us to embed it directly into DuckDB for a serverless layer. This should help us in end web deployment with streamlit.
 
@@ -345,6 +350,8 @@ Data loading is our final step where we can take all transformations and keep th
     con.close()
     \end{lstlisting}
 
+
+\end{comment}
 
 
 \section{Prediction Overview}
@@ -442,33 +449,6 @@ Model performance was evaluated on the unseen \texttt{GroupShuffleSplit} test se
     \item \textbf{Business Error Tolerance (Panel 4):} From an operational planning perspective, roughly $35\%$ of unseen test orders fall within an exact day match ($\pm 0.5$ days) and approximately $53\%$ fall within $\pm 1.0$ day of the actual shipping duration[cite: 1].
 \end{itemize}
 
-\begin{figure}[!htbp]
-    \centering
-    \includegraphics[width=0.95\textwidth]{../figures/random_forest_model_eval.png}
-    \caption{Four-panel Random Forest evaluation on the unseen test set: actual vs.\ predicted distributions, residual error density, top 12 Gini feature importances, and cumulative business error tolerance[cite: 1].}
-    \label{fig:rf_eval}
-\end{figure}
-
-\section{Data Validation}
-
-To ensure production readiness for future Streamlit (\texttt{app.py}) deployment and prevent silent pipeline failures, several automated data validation checks were built directly into the cleaning, splitting, and feature engineering functions:
-
-\begin{enumerate}
-    \item \textbf{Schema and Type Enforcement:} During ingestion, all column headers are stripped of trailing whitespace, numeric fields are coerced via \texttt{pd.to\_numeric(..., errors='coerce')}, and timestamps are parsed via \texttt{pd.to\_datetime(..., errors='coerce')} so corrupt text strings are caught and dropped rather than crashing downstream encoders.
-    \item \textbf{Leakage Assertions:} An explicit programmatic check (\texttt{assert 'Order Id' not in X\_train.columns}) verifies that group identifiers and raw target-correlated strings are stripped before model fitting.
-    \item \textbf{Unseen Category Fallbacks:} In inference mode (\texttt{is\_train=False}), any city, country, or product category not encountered during training is safely mapped to a frequency of $0$ and the global target prior via \texttt{TargetEncoder}, ensuring new orders entered in the web application never raise \texttt{KeyError} or \texttt{NaN} exceptions.
-    \item \textbf{Train--Test Rank Stability:} Spearman rank correlations ($\rho$) are compared between training and testing splits prior to modeling to confirm that feature distributions remain consistent across partitions.
-\end{enumerate}
-
-
-
-
-
-
-
-
-
-
 
 
 
@@ -476,20 +456,31 @@ To ensure production readiness for future Streamlit (\texttt{app.py}) deployment
 %Section Break for rest of work - although all stream lit below
 
 
-%I should add streamlit section hear or determine if it falls out of scope
+%I should add streamlit section hear or determine if it falls out of scope - I never did load it to a DuckDB
 
 \section{Interpretation and Analysis of Results}
 
-This is the final part of the body paragraph where I will examine the results of my project and analyze how well it performs; we might simply perform an ad hoc evaluation or give it edge cases to see where it fails
+While initial feature selection showed that only three variables had a strong enough Spearman coefficient to keep, all features were retained during model training, and the resulting evaluation in Figure~\ref{fig:rf_eval} highlights the same underlying behavior across four diagnostic charts: actual vs.\ predicted lead time distributions, residual error density, top 12 Gini features of importance, and business error tolerance.
+
+Looking closely at the four panels reveals how the Random Forest Regressor behaves on unseen orders. In the actual vs.\ predicted distribution (Panel 1), the model is effectively predicting discrete clusters despite Random Forest regression being continuous, centering its estimates on the mean of each \texttt{Shipping Mode}. The residual error density (Panel 2) shows an extremely tight, bounded tolerance between $-3$ and $+3$ days. Notably, the lead time residuals do not follow a normal distribution, and while all lead times fall within their stated ranges, there are no true outliers. This was the primary diagnostic that confirmed the suspicion that the lead time data is pseudo-random and synthetic in nature. Although some synthetic elements were suspected earlier, the residual behavior made it clear which portion of the target was artificially generated.
+
+In the feature importance chart (Panel 3), Gini variance reduction confirms that \texttt{Shipping Mode} remains the dominant predictor. Interestingly, however, \texttt{Latitude} and \texttt{Longitude} took over the second and third spots from \texttt{Order\_CityEnc} and \texttt{Order\_CountryEnc}, indicating that raw geographic coordinates were better able to predict lead times on unseen data than encoded city and country labels. Finally, the business tolerance chart (Panel 4) evaluates practical operational usefulness: $35\%$ of predictions fell within the same day ($\pm 0.5$ days of the exact actual lead time), and widening that threshold to $\pm 1.0$ day increased accuracy to $53\%$. Taken together, this indicates that the ML model is actually predicting fairly accurately given that the lead times are synthetically and randomly generated within the stated SLA of each shipping priority, which directly explains why \texttt{Shipping Mode} carries such a high Gini importance.
 
 \section{Conclusion}
 
-This is the conclusion, broadly summarizing the work that was completed, the results, and analysis. This section should also at least have suggestions for more room for improvement, as that segue's directly into our limitations.
+Based on the statistical evidence and diagnostic evaluations, we successfully produced an optimal Random Forest model for this dataset—one that accurately captures the conditional expectation of randomly generated lead times within the stated SLAs of each shipping priority tier, while demonstrating that other pre-shipment variables have limited additional effect. 
+
+Even though the underlying lead times appear synthetic, this does not invalidate the usefulness of the exercise. In a real-world distribution network, observing this level of bounded, SLA-centered predictability would allow an operations team to argue that their network is distributed extremely well, and that simply using the median lead time is an appropriate, reliable measure for calculating downstream inventory metrics such as safety stock and re-order points. More broadly, encountering synthetic data in a public supply chain dataset is not surprising; any large company would understandably keep real fulfillment data private, as actual lead time variance exposes operational bottlenecks and sensitive details about their supply chain network. Moving forward, there is room to expand this analysis by investigating alternative operational dimensions—such as the geographic location density of orders—and by fully reworking the preprocessing pipeline to address structural data limitations.
 
 \section{Limitations}
 
-While I will likely give limitations throughout the paper, having a limitations section at the end of the paper can summarize the found limitations and any other proposed larger limitations
+Several key limitations emerged during this analysis that constrain the statistical findings and point to necessary revisions:
 
+\begin{itemize}
+    \item \textbf{Synthetic Target Data:} Because the realized lead times are bounded within shipping tier SLAs without realistic outliers or normally distributed residuals, very little stood out statistically beyond the shipping priority tiers themselves. Real-world fulfillment noise—such as carrier delays, weather disruptions, or warehouse backlogs—is not authentically represented.
+    \item \textbf{Unaddressed \texttt{Order Id} Duplication in Exploration:} During earlier iterations, failing to de-duplicate \texttt{Order Id} resulted in an inflated prediction accuracy of around $98\%$, simply because the model encountered the exact same order information twice and predicted the same line item again. Because this duplication was not caught during initial data exploration, the paper and upstream exploration steps will need to be revisited to fully de-duplicate the \texttt{Order Id} column across the entire workflow.
+    \item \textbf{Excluded Spatial and Demand Features:} The current scope focused strictly on individual order lead time prediction and did not evaluate broader network factors, such as the location density of orders, which could provide more meaningful operational insights in a real-world dataset.
+\end{itemize}
 
 \begin{comment}
 
