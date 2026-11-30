@@ -74,11 +74,11 @@
 \begin{abstract}
     WORK IN PROGRESS
 
-This capstone project presents an end-to-end data engineering and analytics pipeline designed to help optimize supply chain inventory under lead-time uncertainty. By processing raw transactional data using DuckDB, predicting supplier lead times with machine learning, and calculating dynamic safety stock levels, the engine surfaces real-time stockout risks via an interactive Python Streamlit dashboard.
+This capstone project presents an end-to-end data engineering and analytics pipeline for optimizing supply chain inventory under lead-time uncertainty. Processing raw transactional data in a pandas dataframe, predicting lead times with a random forest machine learning algorithm, and computing dynamic safety stock levels, as well as how this fits into standard mathematical formulations in supply chains..
 
 
 %-- Keywords ---
-\keywords{Supply Chain Analytics \and Lead Time Prediction \and Dynamic Reorder Point \and DuckDB \and Streamlit.}
+\keywords{Supply Chain Analytics \and Lead Time Prediction \and Dynamic Reorder Point}
 \end{abstract}
 
 % --- MAIN CONTENT SCAFFOLDING ---
@@ -449,7 +449,23 @@ Model performance was evaluated on the unseen \texttt{GroupShuffleSplit} test se
     \item \textbf{Business Error Tolerance (Panel 4):} From an operational planning perspective, roughly $35\%$ of unseen test orders fall within an exact day match ($\pm 0.5$ days) and approximately $53\%$ fall within $\pm 1.0$ day of the actual shipping duration[cite: 1].
 \end{itemize}
 
+\section{Practical Applications of Lead Time Prediction}
 
+%WORK IN PROGRESS
+
+To account for lead time variability ($\sigma_L$) and demand variability ($\sigma_d$), dynamic Safety Stock ($SS$) and Reorder Point ($ROP$) are calculated as:
+
+\begin{equation}
+    SS = Z \times \sqrt{\bar{L} \cdot \sigma_d^2 + \bar{d}^2 \cdot \sigma_L^2}
+\end{equation}
+
+\begin{equation}
+    ROP = (\bar{d} \times \bar{L}) + SS
+\end{equation}
+
+where $\bar{d}$ represents average daily demand, $\bar{L}$ is the predicted mean lead time, and $Z$ corresponds to the target service level factor.
+
+In practice, coupling these equations with the Random Forest model highlights how synthetic SLA behavior shapes inventory risk estimates. Because test residuals stay bounded within $-3$ to $+3$ days without extreme tail outliers and predictions center on shipping-tier averages, $\bar{L}$ acts primarily as a tier-level baseline while lead-time spread reflects bounded SLA variation rather than real-world disruptions like carrier delays or weather spikes. Using empirical forecast error or sample dispersion inside a normal-quantile $Z$ formula therefore serves as an illustrative demonstration of how lead-time uncertainty feeds $SS$ and $ROP$, rather than a guarantee of service performance under unmodeled real-world shocks.
 
 
 
@@ -481,26 +497,6 @@ Several key limitations emerged during this analysis that constrain the statisti
     \item \textbf{Unaddressed \texttt{Order Id} Duplication in Exploration:} During earlier iterations, failing to de-duplicate \texttt{Order Id} resulted in an inflated prediction accuracy of around $98\%$, simply because the model encountered the exact same order information twice and predicted the same line item again. Because this duplication was not caught during initial data exploration, the paper and upstream exploration steps will need to be revisited to fully de-duplicate the \texttt{Order Id} column across the entire workflow.
     \item \textbf{Excluded Spatial and Demand Features:} The current scope focused strictly on individual order lead time prediction and did not evaluate broader network factors, such as the location density of orders, which could provide more meaningful operational insights in a real-world dataset.
 \end{itemize}
-
-\begin{comment}
-
-\section{Mathematical Formulations}
-
-WORK IN PROGRESS
-
-To account for lead time variability ($\sigma_L$) and demand variability ($\sigma_d$), the dynamic Safety Stock ($SS$) and Reorder Point ($ROP$) are calculated as:
-
-\begin{equation}
-    SS = Z \times \sqrt{\bar{L} \cdot \sigma_d^2 + \bar{d}^2 \cdot \sigma_L^2}
-\end{equation}
-
-\begin{equation}
-    ROP = (\bar{d} \times \bar{L}) + SS
-\end{equation}
-
-Where $\bar{d}$ represents average daily demand, $\bar{L}$ is the predicted mean lead time, and $Z$ corresponds to the target service level factor.
-
-\end{comment}
 
 \pagebreak
 
