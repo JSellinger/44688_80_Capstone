@@ -17,8 +17,6 @@
 
 
 \usepackage{listings} %Added for code blocks
-
-\usepackage{amsmath}
 \usepackage{booktabs}
 
 % Configure code block appearance with RGB
@@ -74,9 +72,8 @@
 
 % --- ABSTRACT ---
 \begin{abstract}
-    %WORK IN PROGRESS
 
-This capstone project presents an end-to-end data engineering and analytics pipeline for optimizing supply chain inventory under lead-time uncertainty. Processing raw transactional data in a pandas dataframe, predicting lead times with a random forest machine learning algorithm, and computing dynamic safety stock levels, as well as how this fits into standard mathematical formulations in supply chains.
+This capstone project presents an end-to-end data engineering and analytics pipeline for optimizing supply chain inventory under lead-time uncertainty. It details a simple approach to processing raw transactional data in a pandas dataframe, predicting lead times with a random forest machine learning algorithm, and computing dynamic safety stock levels, as well as how this fits into standard mathematical formulations in supply chains.
 
 
 %-- Keywords ---
@@ -87,7 +84,6 @@ This capstone project presents an end-to-end data engineering and analytics pipe
 
 \section{Introduction}
 
-%WORK IN PROGRESS
 
 This project's stated purpose is to train and make an end-to-end deployment pipeline for a machine learning model that predicts lead time, a fundamental part of doing supply chain optimization. Lead time, in its broadest sense, is the time it takes for a product to move from point A to point B, but it is less intuitive as to what should constitute parts of that lead time. 
 We may use terms like Total Replenishment Time instead, in which we factor in the time from order placement to fulfillment, to physical delivery, physical receipt, put-away, and then availability of the actual product to the end consumer. The broad concept of lead time makes lots of assumptions, and we will touch on whether or not they may cause noise in our model.
@@ -107,7 +103,7 @@ This is crucial in that there are defined formulas that give us optimizations su
 
 \section{Methodology Overview}
 
-Figure~\ref{fig:swimlane_diagram} illustrates the end-to-end architecture, organized across four functional swimlanes: data collection, pre-processing and storage, data validation, and predictive modeling.
+Figure~\ref{fig:swimlane_diagram} illustrates the end-to-end architecture, organized across four functional swimlanes: data collection, pre-processing and storage, data validation, and predictive modeling. Pre-Processing and storage and data validation were done in a Pandas DataFrame and 
 
 \begin{figure}[!htbp]
   \centering
@@ -129,7 +125,7 @@ The system progresses sequentially from raw data exploration and extraction thro
 The dataset that will be used in this project is version 5 of the \textit{DataCo SMART SUPPLY CHAIN FOR BIG DATA ANALYSIS} from Mendeley Data. \cite{dataco2019} This data set is a comprehensive supply chain data set that covers procurement, production, sales, and commercial distribution. It comes from DataCo Global, a UK-based consultancy company, that provides data and information management consultancy. This specific data set is publicly available for supply chain projects and is well documented, which allows easy implementation.
 
 
-    This paper will use the standard ETL, as opposed to ELT, and follow the basic steps: Extract, Transofrm, and Load. ETL will be easier to load to our database and keep the project manageable by mitigating scale and complexity. It also allows us to cleanly normalize our data, even though we are already using a structured data set, we will still want to do basic transformations and drop any unnecessary columns or rows.
+    This paper will use the standard ETL, as opposed to ELT, and follow the basic steps: Extract, Transform, and Load. ETL will be easier to load to our database and keep the project manageable by mitigating scale and complexity. It also allows us to cleanly normalize our data, even though we are already using a structured data set, we will still want to do basic transformations and drop any unnecessary columns or rows.
 
 
 \subsection{Data Extraction}
@@ -146,8 +142,7 @@ Extraction requires us to pull the data from a non-local source, in this case we
 
     #examples of other added dependencies, please refer to the uv lock or README for all
     uv add pandas
-    uv add sci-kit
-    uv add skilearn
+    uv add sklearn
     \end{lstlisting}
 
     Once installed, we will load the dataset directly to a Pandas DataFrame. The documentation on kaggle gives a good overview of how to perform this, we will be slightly modifying kaggle's example to handle.
@@ -178,7 +173,7 @@ Extraction requires us to pull the data from a non-local source, in this case we
 \subsection{Data Transformation}
 Transformation will be the initial setup of our data and we should ideally manipulate the data in such a way that it is read to load into our database or be directly used in our ML pipeline. Transformation is less important when working with small datasets, as we are less limited by memory or CPU bottlenecks, hence why the entire dataset will be loaded. If we had pursued an ELT method we could have pulled in only what we needed and then manipulated it but for visibility into the reasoning for certain transformations, choices, and better data exploration we are making a deliberate choice to do pull the entire dataset and perform transformations on the entire set or as needed. Given that information we will perform minimal transformations beyond standard data cleaning and normalization by droppping missing critical values, which are those that we are using or targeting, explicitly type cast certain variables, and any feature engineering that may be necessary.
 
-    We will want to drop rows that are missing only non-critical values. For example, we are targeting lead time for our ML algorithm so we want to avoid dropping this unnecessarily or any of the attributes that we believe we might use. In this case, from my real world experience, we will likely use Latitude, Longitude, Order City, Order Country, order date (DateOrders), Order Item Quantity, Product Category Id, Shipping Mode are likely to help us train an ML model to predict Days for Shipping (real).\
+    We will want to drop rows that are missing only non-critical values. For example, we are targeting lead time for our ML algorithm so we want to avoid dropping this unnecessarily or any of the attributes that we believe we might use. In this case, real world examples may use Latitude, Longitude, Order City, Order Country, order date (DateOrders), Order Item Quantity, Product Category Id, Shipping Mode are likely to help us train an ML model to predict Days for Shipping (real).\
 
     \begin{lstlisting}[language=Python, caption={Dropping rows with missing values in key feature columns}]
     def select_target_columns(df: pd.DataFrame, target_cols: list[str] = None) -> pd.DataFrame:
@@ -252,17 +247,17 @@ Transformation will be the initial setup of our data and we should ideally manip
 
 \subsection{Feature Engineering}
 
-    We will perform some basic feature engineering now that we done some basic normalization of the dataset. Feature engineering for ML will allow us to test different types of ML algorithms. Most standard Scikit-Learn models cannot use categorical variables so we need to engineer a column so that they are categorical. Examples of the Scikit-Learn models that we might use are regression, random forest, and decision trees. ML models that I have not explicitly used but that can take categorical variables natively are modles that convert them to integers on the fly such as LightGBM or CatBoost. We will not be using or testing either of these for this project.
+    We will perform some basic feature engineering have done some basic normalization of the dataset. Feature engineering for ML will allow us to test different types of ML algorithms. Most standard Scikit-Learn models cannot use categorical variables so we need to engineer a column so that they are numerical. Examples of the Scikit-Learn models that we might use are regression, random forest, and decision trees. ML models that can take categorical variables natively are modules that convert them to integers on the fly such as LightGBM or CatBoost. We will not be using or testing either of these for this project.
 
     We will show an example of turning the variable 'Shipping Mode' into an ordinal variable rather than categorical but we can apply the same method to all categorical variables. Turning categorical data into ordinal data does have some rules such as importance where the relationship is meaningful. \cite{GeeksforGeeks1} In the below case, we assigned it based on priority.
 
     \begin{lstlisting}[language=Python, caption={Ordinal encoding of Shipping Mode based on delivery priority}]
     # Define ordinal ranking dictionary (higher number = faster priority)
     shipping_mode_order = {
-        'Standard Class': 1,
-        'Second Class': 2,
-        'First Class': 3,
-        'Same Day': 4
+        'Standard Class': 4,
+        'Second Class': 3,
+        'First Class': 2,
+        'Same Day': 1
     }
 
     # Apply ordinal mapping to create a new engineered feature
@@ -285,7 +280,9 @@ Transformation will be the initial setup of our data and we should ideally manip
         \item \textbf{Dimensionality Pruning:} Retain only features demonstrating statistically significant ($p < 0.05$) and stable correlations across both datasets to minimize storage overhead.
     \end{enumerate}
 
-    As illustrated in Figure~\ref{fig:train_vs_test_correlation} and detailed in Table~\ref{tab:spearman_summary}, only three engineered features exhibited statistically significant relationships across both splits: \texttt{Shipping\_Mode\_Tier} ($\rho_{\text{test}} = 0.5028$), \texttt{Order City\_TargetEnc} ($\rho_{\text{test}} = 0.1924$), and \texttt{Order Country\_TargetEnc} ($\rho_{\text{test}} = 0.0210$). The remaining nine candidate features showed near-zero correlation and failed to generalize out-of-sample, allowing them to be safely pruned prior to storage ingestion and Random Forest modeling.
+    As illustrated in Figure~\ref{fig:train_vs_test_correlation} and detailed in Table~\ref{tab:spearman_summary}, only three engineered features exhibited statistically significant relationships across both splits: \texttt{Shipping\_Mode\_Tier} ($\rho_{\text{test}} = 0.5028$), \texttt{Order City\_TargetEnc} ($\rho_{\text{test}} = 0.1924$), and \texttt{Order Country\_TargetEnc} ($\rho_{\text{test}} = 0.0210$). The remaining nine candidate features showed near-zero correlation and failed to generalize out-of-sample, allowing them to be safely pruned prior to storage ingestion and Random Forest modeling. 
+
+    However, it was a deliberate choice to keep all non-essential items in durring training in that in a real world setting we would expect to see a high correlation and Spearman's $\rho$ only detects monotonic relationships, which explains why non-linear spatial coordinates had near-zero $\rho$ yet high tree-based importance. The other reason is simply to avoid overfitting on items with high colinearity - we are essentially introducing artifical noise in the hopes it would perform better on unseen data.
 
     \begin{figure}[!htbp]
         \centering
@@ -327,7 +324,7 @@ Transformation will be the initial setup of our data and we should ideally manip
 
 The goal of this predictive pipeline is to estimate the actual number of days an order will take to ship (\texttt{Days for shipping (real)}) at the exact moment a customer places an order, using only pre-shipment attributes. In real supply chain operations, variables like \texttt{Late\_delivery\_risk} or actual delivery dates are not known until after the package has already moved through the fulfillment network, so including them would cause severe target leakage. Instead, our pipeline relies strictly on inputs available at checkout: shipping service tier (\texttt{Shipping Mode}), customer geographic coordinates (\texttt{Latitude}, \texttt{Longitude}), destination city and country, product category, item quantity, and order date.
 
-By predicting continuous shipping days rather than a simple binary late/on-time flag, the model can power a downstream \texttt{app.py} Streamlit interface where users or operations analysts enter new order parameters and receive both an expected delivery duration and a realistic error margin before the shipment leaves the warehouse.
+By predicting continuous shipping days rather than a simple binary late/on-time flag, the model could power a downstream \texttt{app.py} Streamlit interface where users or operations analysts enter new order parameters and receive both an expected delivery duration and a realistic error margin before the shipment leaves the warehouse. The \texttt{app.py} was cut from the scope to enhance focus on model training and evaluation.
 
 \section{ML Model Choice}
 
@@ -405,18 +402,6 @@ Model performance was evaluated on the unseen \texttt{GroupShuffleSplit} test se
     \caption{Four-panel Random Forest evaluation on the unseen test set: actual vs.\ predicted distributions, residual error density, top 12 Gini feature importances, and cumulative business error tolerance.}
     \label{fig:rf_eval}
 \end{figure}
-
-
-\section{ML Model Evaluation}
-
-Model performance was evaluated on the unseen \texttt{GroupShuffleSplit} test set using $R^2$, Mean Absolute Error (MAE), Root Mean Squared Error (RMSE), and operational tolerance thresholds ($\pm 0.5$ and $\pm 1.0$ days), summarized across the four diagnostic panels in Figure~\ref{fig:rf_eval}:
-
-\begin{itemize}
-    \item \textbf{Actual vs.\ Predicted Distribution (Panel 1):} Faster priority orders (actual 0--1 days) are tightly predicted around $\approx 0.5$ days, while Standard and Second Class orders (actual 2--6 days) cluster around a median prediction of $\approx 4.0$ days. Because the DataCo dataset assigns random day-to-day transit variation within each shipping tier's SLA window (e.g., 2--6 days for Standard Class), the model appropriately predicts the conditional mean of each tier rather than chasing unexplainable noise.
-    \item \textbf{Residual Error Behavior (Panel 2):} Prediction residuals ($\text{Actual} - \text{Predicted}$) are symmetrically centered at zero error with bounded spread between $-3$ and $+3$ days, confirming no systematic positive or negative bias.
-    \item \textbf{Feature Importance Alignment (Panel 3):} Gini variance reduction confirms that \texttt{Shipping\_Mode\_Tier} drives roughly 40\% of total predictive power, followed by spatial coordinates (\texttt{Latitude} at $\approx 11\%$, \texttt{Longitude} at $\approx 9\%$) and target-encoded destination city ($\approx 8\%$).
-    \item \textbf{Business Error Tolerance (Panel 4):} From an operational planning perspective, roughly $35\%$ of unseen test orders fall within an exact day match ($\pm 0.5$ days) and approximately $53\%$ fall within $\pm 1.0$ day of the actual shipping duration.
-\end{itemize}
 
 \section{Practical Applications of Lead Time Prediction}
 
