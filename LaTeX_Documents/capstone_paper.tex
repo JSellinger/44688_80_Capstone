@@ -5,6 +5,8 @@
 \usepackage{graphicx}
 \usepackage{float} %Use when Graphix is not working 
 \usepackage{mdframed} % or use rule for testing
+\usepackage{adjustbox}
+\usepackage{placeins}
 
 
 \usepackage{comment}
@@ -91,6 +93,7 @@ This project's stated purpose is to train and make an end-to-end deployment pipe
 We may use terms like Total Replenishment Time instead, in which we factor in the time from order placement to fulfillment, to physical delivery, physical receipt, put-away, and then availability of the actual product to the end consumer. The broad concept of lead time makes lots of assumptions, and we will touch on whether or not they may cause noise in our model.
 
 Of course, modern supply chains, through globalization, have become increasingly more complex---but that is nothing new, and supply chains have always been complex. Globalization and geopolitical risk have been an ever-present part of supply chains, and managing that complexity is an ever-evolving challenge.
+
 However, supply chains have seen more of a shift with a bigger focus on reshoring, automated delivery vehicles, co-bots that work alongside humans, multi-modal logistics infrastructure to meet sustainability targets, and supply chains becoming more decentralized and autonomous with embedded human and AI agents in-situ at every point.
 
 Despite every advancement, the fundamentals will never change---you must feed the most accurate assumptions at the correct granularity for each position and do so with interpretability and visibility into the process. This is often what is lacking the most in modern supply chain planning---interpretability and visibility into
@@ -103,19 +106,21 @@ This is crucial in that there are defined formulas that give us optimizations su
 % Examined feedback from Module 1 - reformatted my paper to be more inline with sample paper. Methodology one section, put data collection, processing, and all of that in subsections. Put mathematical formulations near end
 
 \section{Methodology Overview}
-WORK IN PROGRESS - Still working on the figure below tryign to use a python library such as graphx to create
 
-% Adding figure
+Figure~\ref{fig:swimlane_diagram} illustrates the end-to-end architecture, organized across four functional swimlanes: data collection, pre-processing and storage, data validation, and predictive modeling.
 
 \begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.8\textwidth]{../figures/swim_lane_diagram_placeholder.png}
-  \caption{End-to-End Supply Chain Data Pipeline and Web Deployment Swimlane.}
+  \adjustbox{max width=\textwidth, max height=0.45\textheight, keepaspectratio}{%
+    \includegraphics{../figures/etl_ml_swimlanes.png}%
+  }
+  \caption{End-to-end ETL and predictive modeling pipeline across data collection, pre-processing and storage, data validation, and predictive modeling swimlanes.}
   \label{fig:swimlane_diagram}
 \end{figure}
 
-The system architecture consists of a three-stage pipeline: ingestion and cleaning (ETL), predictive lead time modeling, and interactive decision support...
+\FloatBarrier
 
+The system progresses sequentially from raw data exploration and extraction through feature engineering and storage, followed by automated schema and matrix integrity verification prior to model selection, training, and evaluation.
 
 \section{Data Collection}
 
@@ -190,6 +195,8 @@ Transformation will be the initial setup of our data and we should ideally manip
                 'Order Item Quantity',
                 'Product Category Id',
                 'Shipping Mode',
+                'Order_DayOfWeek',
+                'Order_Month',
                 'Days for shipping (real)'  # Target variable included
             ]
         
@@ -245,7 +252,7 @@ Transformation will be the initial setup of our data and we should ideally manip
 
 \subsection{Feature Engineering}
 
-    We will perform some basic feature engineering now that we done some basic normalization of the dataset. Feature engineering for ML will allow us to test different types of ML algorithms. Most standard Skikit-Learn models cannot use categorical variables so we need to engineer a column so that they are categorical. Examples of the Scikit-Learn models that we might use are regression, random forest, and decision trees. ML models that I have not explicitly used but that can take categorical variables natively are modles that convert them to integers on the fly such as LightGBM or CatBoost. We will not be using or testing either of these for this project.
+    We will perform some basic feature engineering now that we done some basic normalization of the dataset. Feature engineering for ML will allow us to test different types of ML algorithms. Most standard Scikit-Learn models cannot use categorical variables so we need to engineer a column so that they are categorical. Examples of the Scikit-Learn models that we might use are regression, random forest, and decision trees. ML models that I have not explicitly used but that can take categorical variables natively are modles that convert them to integers on the fly such as LightGBM or CatBoost. We will not be using or testing either of these for this project.
 
     We will show an example of turning the variable 'Shipping Mode' into an ordinal variable rather than categorical but we can apply the same method to all categorical variables. Turning categorical data into ordinal data does have some rules such as importance where the relationship is meaningful. \cite{GeeksforGeeks1} In the below case, we assigned it based on priority.
 
@@ -275,10 +282,10 @@ Transformation will be the initial setup of our data and we should ideally manip
         \item \textbf{Train--Test Split:} Partition the cleaned dataset into training (80\%) and testing (20\%) splits \textit{prior} to applying any target-dependent transformations.
         \item \textbf{Feature Engineering:} Fit ordinal mappings, frequency maps, and cross-validated target encoders strictly on the training set, then apply those learned parameters to the test set.
         \item \textbf{Spearman Rank Correlation:} Compute Spearman's rank correlation coefficient ($\rho$) and associated $p$-values across all engineered features on both splits to measure monotonic relationship strength without assuming normality.
-        \item \textbf{Dimensionality Pruning:} Retain only features demonstrating statistically significant ($p < 0.05$) and stable correlations across both datasets to minimize storage overhead in DuckDB.
+        \item \textbf{Dimensionality Pruning:} Retain only features demonstrating statistically significant ($p < 0.05$) and stable correlations across both datasets to minimize storage overhead.
     \end{enumerate}
 
-    As illustrated in Figure~\ref{fig:train_vs_test_correlation} and detailed in Table~\ref{tab:spearman_summary}, only three engineered features exhibited statistically significant relationships across both splits: \texttt{Shipping\_Mode\_Tier} ($\rho_{\text{test}} = 0.5028$), \texttt{Order City\_TargetEnc} ($\rho_{\text{test}} = 0.1924$), and \texttt{Order Country\_TargetEnc} ($\rho_{\text{test}} = 0.0210$). The remaining nine candidate features showed near-zero correlation and failed to generalize out-of-sample, allowing them to be safely pruned prior to DuckDB ingestion and Random Forest modeling.
+    As illustrated in Figure~\ref{fig:train_vs_test_correlation} and detailed in Table~\ref{tab:spearman_summary}, only three engineered features exhibited statistically significant relationships across both splits: \texttt{Shipping\_Mode\_Tier} ($\rho_{\text{test}} = 0.5028$), \texttt{Order City\_TargetEnc} ($\rho_{\text{test}} = 0.1924$), and \texttt{Order Country\_TargetEnc} ($\rho_{\text{test}} = 0.0210$). The remaining nine candidate features showed near-zero correlation and failed to generalize out-of-sample, allowing them to be safely pruned prior to storage ingestion and Random Forest modeling.
 
     \begin{figure}[!htbp]
         \centering
@@ -314,44 +321,6 @@ Transformation will be the initial setup of our data and we should ideally manip
         \end{tabular}
     \end{table}
  
-
-\begin{comment} 
-    
-    
-
-\subsection{Data Loading}
-%WORK IN PROGRESS
-
-Data loading is our final step where we can take all transformations and keep them in a static state that we can then train our ML model on our interact with how we see fit. We will be using DuckDB given that it has seamless integration with pandas dataframes which allows us to embed it directly into DuckDB for a serverless layer. This should help us in end web deployment with streamlit.
-
-    We will first need to create the DuckDB database. This is a relational database \cite{}
-
-    \begin{lstlisting}[language=Python, caption={ETL Loading Phase: DuckDB Database Creation}]
-    db_path = "dataco_supply_chain.db"
-    \end{lstlisting}
-
-    Then we can make our connection to the DuckDB database and load in our dataframe.
-
-    \begin{lstlisting}[language=Python, caption={ETL Loading Phase: Ingestion into DuckDB}]
-
-    # Establish a connection to a local DuckDB database file 
-    # (Use ':memory:' for an in-memory database instance)
-    con = duckdb.connect('dataco_supply_chain.duckdb')
-
-    # Register and load the cleaned Pandas DataFrame into DuckDB as a table
-    # DuckDB directly queries and ingests Pandas DataFrames without disk I/O overhead
-    con.execute("CREATE OR REPLACE TABLE supply_chain_events AS SELECT * FROM df")
-
-    # Verify successful table creation and record counts
-    row_count = con.execute("SELECT COUNT(*) FROM supply_chain_events").fetchone()[0]
-    print(f"Successfully loaded {row_count:,} records into DuckDB table 'supply_chain_events'.")
-
-    # Close the connection when done - This is not necessary but good practice
-    con.close()
-    \end{lstlisting}
-
-
-\end{comment}
 
 
 \section{Prediction Overview}
@@ -473,6 +442,7 @@ In practice, coupling these equations with the Random Forest model highlights ho
 
 
 %I should add streamlit section hear or determine if it falls out of scope - I never did load it to a DuckDB
+%I left out the DuckDB as I had to trim my scope to make the project work on time
 
 \section{Interpretation and Analysis of Results}
 
